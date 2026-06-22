@@ -1,0 +1,75 @@
+services:
+  jaeger:
+    image: jaegertracing/jaeger:2.19.0
+    container_name: jaeger
+    ports:
+      - "16686:16686"   # UI web
+      - "4317"           # OTLP gRPC (interno, recebido do collector)
+    networks: [otelnet]
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.110.0
+    container_name: otel-collector
+    command: ["--config=/etc/otel-collector-config.yaml"]
+    volumes:
+      - ./collector/otel-collector-config.yaml:/etc/otel-collector-config.yaml:ro
+    ports:
+      - "4317:4317"     # OTLP gRPC
+      - "4318:4318"     # OTLP HTTP
+    depends_on: [jaeger]
+    networks: [otelnet]
+
+  mosquitto:
+    image: eclipse-mosquitto:2.0
+    container_name: mosquitto
+    volumes:
+      - ./collector/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+    ports:
+      - "1883:1883"
+    networks: [otelnet]
+
+  cloud:
+    build:
+      context: .
+      dockerfile: cloud/Dockerfile
+    container_name: cloud
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - MQTT_BROKER=mosquitto
+      - MQTT_TOPIC_IN=vitalsense/fog
+      - MQTT_QOS=1
+    depends_on: [mosquitto, otel-collector]
+    networks: [otelnet]
+
+  fog:
+    build:
+      context: .
+      dockerfile: fog/Dockerfile
+    container_name: fog
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - MQTT_BROKER=mosquitto
+      - MQTT_TOPIC_IN=vitalsense/edge
+      - MQTT_TOPIC_OUT=vitalsense/fog
+      - MQTT_QOS=1
+    depends_on: [mosquitto, otel-collector, cloud]
+    networks: [otelnet]
+
+  edge:
+    build:
+      context: .
+      dockerfile: edge/Dockerfile
+    container_name: edge
+    environment:
+      - OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-collector:4317
+      - MQTT_BROKER=mosquitto
+      - MQTT_TOPIC=vitalsense/edge
+      - MQTT_QOS=1
+      - RATE_HZ=2
+      - SENSOR_ID=sensor-01
+    depends_on: [mosquitto, otel-collector, fog]
+    networks: [otelnet]
+
+networks:
+  otelnet:
+    driver: bridge
