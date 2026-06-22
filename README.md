@@ -45,18 +45,6 @@ make traces                   # valida reconstrução causal no Jaeger
 make down
 ```
 
-## Mapeamento ao plano da proposta
-
-| Plano (slides 8–9) | Onde está |
-|---|---|
-| Semana 1 — Collector + Jaeger, baseline OTLP/HTTP sem MQTT | `docker-compose.yml`, `telemetry.py`, `load/baseline_http.py` |
-| Semana 2 — propagador MQTT custom, instrumentar fog/cloud | `mqtt_propagator.py`, `fog/`, `cloud/` |
-| Semana 3 — taxas variadas, perdas, QoS 0/1, spans órfãos | `load/load_gen.py`, `MQTT_QOS` env, `start_linked_span` |
-| Semana 4 — medir overhead vs baseline, 5+ execuções, traces | `bench_overhead.py`, `run_experiments.py`, Jaeger UI |
-| EXP.1 — correção da reconstrução causal | `scripts/check_jaeger.py`, `test_propagator.py` |
-| EXP.2 — overhead de instrumentação | `bench_overhead.py` (isolado) + `baseline_http.py` vs MQTT |
-| EXP.3 — robustez sob carga e perdas | `run_experiments.py` (matriz com tc/netem) |
-
 ## Tratamento de spans órfãos
 
 Quando uma camada recebe uma mensagem sem trace context válido (perda da
